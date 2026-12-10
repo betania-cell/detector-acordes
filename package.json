@@ -1,0 +1,19 @@
+{
+  "name": "detector-acordes",
+  "version": "0.1.0",
+  "description": "Detecta os acordes de uma música a partir do áudio, direto no navegador ou no Node. Sem dependências.",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": ["src"],
+  "scripts": {
+    "test": "node test/run.js"
+  },
+  "license": "MIT"
+}

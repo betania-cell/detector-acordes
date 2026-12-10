@@ -1,0 +1,359 @@
+<title>Detector de Acordes</title>
+<meta name="claude:search" content="Ferramenta que ouve uma música enviada pelo usuário e detecta os acordes ao longo do tempo, com tom, linha do tempo clicável e cifra pronta para copiar. Parecida com Chordify. Tem um exemplo sintetizado carregado para ouvir e ver como funciona.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<style>
+  /* Layout: coluna única; acorde atual em destaque, faixa de tempo rolável, cifra para copiar. */
+  :root {
+    --bg: #f6f5f1;
+    --surface: #ffffff;
+    --line: #e2ded3;
+    --fg: #1d1b16;
+    --muted: #6b6558;
+    --accent: #b4580c;
+    --accent-soft: #f7e6d3;
+    --chord-a: #efe9dc;
+    --chord-b: #e6dfcf;
+    --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14130f; --surface: #1d1b16; --line: #34302a; --fg: #efebe2; --muted: #a39b8b;
+      --accent: #f4a259; --accent-soft: #3a2a1a; --chord-a: #26231d; --chord-b: #2e2a23; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14130f; --surface: #1d1b16; --line: #34302a; --fg: #efebe2; --muted: #a39b8b;
+    --accent: #f4a259; --accent-soft: #3a2a1a; --chord-a: #26231d; --chord-b: #2e2a23; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 48px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 22px; }
+  header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+  h1 { font: 700 clamp(1.8rem, 5vw, 2.6rem)/1.05 var(--font-display); margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+  .lede { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
+  .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+
+  .drop {
+    border: 1.5px dashed var(--line); border-radius: 14px; background: var(--surface);
+    padding: 18px; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: space-between;
+  }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop p { margin: 0; min-width: 0; }
+  .options { display: flex; flex-wrap: wrap; gap: 10px; }
+  select, button, .file-btn {
+    font: 500 0.9rem var(--font-body); color: var(--fg); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; cursor: pointer;
+  }
+  button:focus-visible, select:focus-visible, .file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  .file-btn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+  .stage {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px; display: grid; gap: 18px;
+  }
+  .now { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; }
+  .play {
+    width: 56px; height: 56px; border-radius: 50%; padding: 0; display: grid; place-items: center;
+    background: var(--accent); border: none; color: var(--bg);
+  }
+  .play svg { width: 22px; height: 22px; fill: currentColor; }
+  .current { min-width: 0; }
+  .current .chord { font: 700 clamp(2.4rem, 9vw, 3.6rem)/1 var(--font-mono); color: var(--accent); }
+  .current .next { color: var(--muted); font-family: var(--font-mono); font-size: 0.95rem; margin-top: 4px; }
+  .facts { display: grid; gap: 4px; text-align: right; font-variant-numeric: tabular-nums; }
+  .facts strong { font: 700 1.25rem var(--font-mono); }
+  .source { font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .source b { color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
+
+  .timeline { position: relative; overflow-x: auto; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+  .track { position: relative; height: 74px; }
+  .seg {
+    position: absolute; top: 0; bottom: 18px; border: none; border-radius: 0; padding: 0 0 0 8px;
+    display: flex; align-items: center; font: 700 0.95rem var(--font-mono); color: var(--fg);
+    background: var(--chord-a); border-right: 1px solid var(--line); overflow: hidden; white-space: nowrap; text-align: left;
+  }
+  .seg:nth-child(even) { background: var(--chord-b); }
+  .seg.n { color: var(--muted); font-weight: 500; }
+  .seg.active { background: var(--accent); color: var(--bg); }
+  .tick { position: absolute; bottom: 2px; font: 500 0.68rem var(--font-mono); color: var(--muted); transform: translateX(-50%); }
+  .tick:first-of-type { transform: translateX(4px); }
+  .status:empty { display: none; }
+  .head { position: absolute; top: 0; bottom: 18px; width: 2px; background: var(--fg); pointer-events: none; }
+
+  .sheet { display: grid; gap: 10px; }
+  .sheet-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sheet-top h2 { font: 700 1.2rem var(--font-display); margin: 0; }
+  pre {
+    margin: 0; padding: 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+    font: 500 0.95rem/1.7 var(--font-mono); overflow-x: auto; white-space: pre;
+  }
+  .note { color: var(--muted); font-size: 0.88rem; max-width: 70ch; margin: 0; }
+  .status { color: var(--accent); font-weight: 600; font-size: 0.9rem; min-height: 1.4em; margin: 0; }
+  @media (max-width: 520px) {
+    .now { grid-template-columns: auto 1fr; }
+    .facts { grid-column: 1 / -1; text-align: left; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="label">Harmona · Homero</div>
+      <h1>Detector de Acordes</h1>
+      <p class="lede">Envie uma música e veja os acordes mais próximos do original, no tempo certo, com o tom detectado. Tudo roda no seu navegador: o áudio não sai do aparelho.</p>
+    </div>
+  </header>
+
+  <section class="drop" id="drop">
+    <p><strong>Arraste um arquivo de áudio aqui</strong><br><span class="note">MP3, WAV, OGG ou M4A da gravação original.</span></p>
+    <div class="options">
+      <label class="file-btn primary" for="file">Escolher música<input id="file" type="file" accept="audio/*"></label>
+      <select id="vocab" aria-label="Tipos de acorde">
+        <option value="completo">Acordes completos (7, 7M, m7…)</option>
+        <option value="basico">Só maiores e menores</option>
+      </select>
+      <select id="notation" aria-label="Notação">
+        <option value="br">Notação BR (C7M, C°)</option>
+        <option value="intl">Internacional (Cmaj7, Cdim)</option>
+      </select>
+    </div>
+  </section>
+  <p class="status" id="status" role="status"></p>
+
+  <section class="stage">
+    <div class="source"><span>Tocando: <b id="srcName">Exemplo sintetizado (G · D/F# · Em · C)</b></span><span id="srcDur"></span></div>
+    <div class="now">
+      <button class="play" id="play" aria-label="Tocar"><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+      <div class="current">
+        <div class="label">Acorde agora</div>
+        <div class="chord" id="nowChord">—</div>
+        <div class="next" id="nextChord"></div>
+      </div>
+      <div class="facts">
+        <div><span class="label">Tom</span><br><strong id="key">—</strong></div>
+        <div><span class="label">Acordes</span><br><strong id="count">—</strong></div>
+        <div><span class="label">Afinação</span><br><strong id="tuning">—</strong></div>
+      </div>
+    </div>
+    <div class="timeline" id="timeline"><div class="track" id="track"></div></div>
+  </section>
+
+  <section class="sheet">
+    <div class="sheet-top">
+      <h2>Cifra gerada</h2>
+      <button id="copy">Copiar cifra</button>
+    </div>
+    <pre id="sheet"></pre>
+    <p class="note">Cole no editor do Harmona para ajustar. Acordes com muitas extensões (9, 11, 13) vêm simplificados; inversões aparecem quando o baixo está claro (ex.: D/F#).</p>
+  </section>
+</div>
+
+<script type="module">
+import { detectChords, audioBufferToMono, toChordSheet, formatTime } from './src/index.js';
+
+const PX_PER_SEC = 46;
+const $ = (id) => document.getElementById(id);
+let ctx = null, buffer = null, result = null, source = null;
+let startedAt = 0, offset = 0, playing = false, raf = 0;
+let mono = null, rate = 0;
+
+function audioCtx() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  return ctx;
+}
+
+// Exemplo inicial: progressão sintetizada com harmônicos, para a página já mostrar o resultado.
+function exampleAudio() {
+  const sr = 22050, secs = 2;
+  const prog = [[7, [0, 4, 7], 7], [2, [0, 4, 7], 6], [4, [0, 3, 7], 4], [0, [0, 4, 7], 0]];
+  const seq = [...prog, ...prog];
+  const out = new Float32Array(sr * secs * seq.length);
+  seq.forEach(([root, iv, bass], idx) => {
+    const notes = [36 + bass, ...iv.map((x) => 55 + ((root + x + 5) % 12))]; // acorde a partir de G3
+    const start = idx * secs * sr;
+    for (const midi of notes) {
+      const f0 = 440 * 2 ** ((midi - 69) / 12);
+      for (let h = 1; h <= 6; h++) {
+        const w = (2 * Math.PI * f0 * h) / sr, a = (midi < 48 ? 0.3 : 0.18) / h;
+        for (let i = 0; i < secs * sr; i++) {
+          const t = (i / sr) % 1;
+          out[start + i] += a * Math.min(1, t * 300) * Math.exp(-t * (1 + 0.4 * h)) * Math.sin(w * i);
+        }
+      }
+    }
+  });
+  return { mono: out, rate: sr };
+}
+
+function render() {
+  const track = $('track');
+  track.innerHTML = '';
+  const dur = result.duration;
+  track.style.width = Math.max(dur * PX_PER_SEC, 300) + 'px';
+  result.chords.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'seg' + (c.chord === 'N' ? ' n' : '');
+    b.style.left = c.start * PX_PER_SEC + 'px';
+    b.style.width = (c.end - c.start) * PX_PER_SEC + 'px';
+    b.textContent = c.chord === 'N' ? '—' : c.chord;
+    b.title = `${c.chord} · ${formatTime(c.start)}`;
+    b.dataset.i = i;
+    b.addEventListener('click', () => seek(c.start));
+    track.appendChild(b);
+  });
+  for (let t = 0; t <= dur; t += 5) {
+    const s = document.createElement('span');
+    s.className = 'tick';
+    s.style.left = t * PX_PER_SEC + 'px';
+    s.textContent = formatTime(t);
+    track.appendChild(s);
+  }
+  const head = document.createElement('div');
+  head.className = 'head';
+  head.id = 'head';
+  track.appendChild(head);
+
+  $('key').textContent = result.key ? result.key.name : '—';
+  $('count').textContent = new Set(result.chords.filter((c) => c.chord !== 'N').map((c) => c.chord)).size;
+  $('tuning').textContent = (result.tuning > 0 ? '+' : '') + Math.round(result.tuning) + '¢';
+  $('srcDur').textContent = formatTime(dur);
+  $('sheet').textContent = toChordSheet(result);
+  update(offset);
+}
+
+function analyze(name) {
+  result = detectChords(mono, rate, { vocabulary: $('vocab').value, notation: $('notation').value });
+  $('srcName').textContent = name;
+  render();
+}
+
+function now() {
+  return playing ? Math.min(result.duration, offset + audioCtx().currentTime - startedAt) : offset;
+}
+
+function update(t) {
+  const i = result.chords.findIndex((c) => t >= c.start && t < c.end);
+  const cur = result.chords[i];
+  const nxt = result.chords.slice(i + 1).find((c) => c.chord !== 'N');
+  $('nowChord').textContent = cur && cur.chord !== 'N' ? cur.chord : '—';
+  $('nextChord').textContent = nxt ? `depois: ${nxt.chord} em ${formatTime(nxt.start)}` : '';
+  document.querySelectorAll('.seg').forEach((el) => el.classList.toggle('active', +el.dataset.i === i));
+  const head = $('head');
+  if (head) head.style.left = t * PX_PER_SEC + 'px';
+  if (playing) {
+    const tl = $('timeline');
+    const x = t * PX_PER_SEC;
+    if (x < tl.scrollLeft + 40 || x > tl.scrollLeft + tl.clientWidth - 80) tl.scrollLeft = x - 60;
+  }
+}
+
+function loop() {
+  const t = now();
+  update(t);
+  if (playing && t >= result.duration) { stop(); offset = 0; update(0); return; }
+  if (playing) raf = requestAnimationFrame(loop);
+}
+
+async function ensureBuffer() {
+  if (buffer) return buffer;
+  const c = audioCtx();
+  buffer = c.createBuffer(1, mono.length, rate);
+  buffer.copyToChannel(mono, 0);
+  return buffer;
+}
+
+async function play() {
+  const c = audioCtx();
+  if (c.state === 'suspended') await c.resume();
+  await ensureBuffer();
+  source = c.createBufferSource();
+  source.buffer = buffer;
+  source.connect(c.destination);
+  source.start(0, offset);
+  startedAt = c.currentTime;
+  playing = true;
+  setIcon();
+  loop();
+}
+
+function stop() {
+  if (source) { try { source.stop(); } catch {} source.disconnect(); source = null; }
+  if (playing) offset = now();
+  playing = false;
+  cancelAnimationFrame(raf);
+  setIcon();
+}
+
+function seek(t) {
+  const wasPlaying = playing;
+  stop();
+  offset = t;
+  update(t);
+  if (wasPlaying) play();
+}
+
+function setIcon() {
+  $('playIcon').innerHTML = playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
+  $('play').setAttribute('aria-label', playing ? 'Pausar' : 'Tocar');
+}
+
+$('play').addEventListener('click', () => (playing ? stop() : play()));
+
+async function loadFile(file) {
+  if (!file) return;
+  stop();
+  $('status').textContent = `Lendo ${file.name}…`;
+  try {
+    const bytes = await file.arrayBuffer();
+    const decoded = await audioCtx().decodeAudioData(bytes);
+    buffer = decoded;
+    mono = audioBufferToMono(decoded);
+    rate = decoded.sampleRate;
+    offset = 0;
+    $('status').textContent = 'Analisando os acordes…';
+    await new Promise((r) => setTimeout(r, 30));
+    analyze(file.name);
+    $('status').textContent = '';
+  } catch (e) {
+    $('status').textContent = 'Não consegui ler esse arquivo. Tente um MP3 ou WAV.';
+  }
+}
+
+$('file').addEventListener('change', (e) => loadFile(e.target.files[0]));
+const drop = $('drop');
+drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); loadFile(e.dataTransfer.files[0]); });
+
+for (const id of ['vocab', 'notation']) {
+  $(id).addEventListener('change', () => { if (mono) analyze($('srcName').textContent); });
+}
+
+$('copy').addEventListener('click', async () => {
+  const text = $('sheet').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copy').textContent = 'Copiada';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('sheet'));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    $('copy').textContent = 'Selecionada: use Ctrl+C';
+  }
+  setTimeout(() => ($('copy').textContent = 'Copiar cifra'), 2200);
+});
+
+({ mono, rate } = exampleAudio());
+analyze('Exemplo sintetizado (G · D/F# · Em · C)');
+</script>
