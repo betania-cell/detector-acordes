@@ -65,6 +65,12 @@ export interface DetectOptions {
   tempo?: boolean;
   /** tempos por compasso (padrão 4) */
   beatsPerBar?: number;
+  /** BPM já conhecido; pula a estimativa */
+  bpm?: number;
+  /** instante (s) de uma batida conhecida, usado junto com bpm (padrão 0) */
+  firstBeat?: number;
+  /** bônus (ex.: 0.03) aos acordes do tom; desligado por padrão */
+  keyPrior?: number;
   onProgress?: (fraction: number) => void;
 }
 
