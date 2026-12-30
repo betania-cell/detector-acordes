@@ -32,6 +32,7 @@ export function synth(progression, {
   timbre = 'piano',
   band = false,
   bassBoost = false,
+  bpm = 120,
 } = {}) {
   const rand = rng(seed);
   const total = Math.ceil((leadSilence + progression.length * chordSeconds) * sampleRate);
@@ -68,14 +69,13 @@ export function synth(progression, {
       }
     });
   });
-  if (band) addBand(out, sampleRate, rand, progression, chordSeconds, leadSilence, freq);
+  if (band) addBand(out, sampleRate, rand, progression, chordSeconds, leadSilence, freq, 60 / bpm);
   for (let i = 0; i < total; i++) out[i] += noise * (rand() * 2 - 1);
   return { samples: out, sampleRate };
 }
 
 /** Bateria (bumbo + chimbal) e uma melodia com notas de passagem, por cima dos acordes. */
-function addBand(out, sr, rand, progression, chordSeconds, lead, freq) {
-  const beat = 0.5; // 120 BPM
+function addBand(out, sr, rand, progression, chordSeconds, lead, freq, beat) {
   const startAt = lead;
   for (let t = startAt; t < out.length / sr - 0.2; t += beat) {
     const s = Math.floor(t * sr);

@@ -14,11 +14,34 @@ export interface DetectedChord {
   bass: number | null;
   /** 0..1 */
   confidence: number;
+  /** compasso (1, 2, 3…; 0 = antes do primeiro compasso). Só quando tempo.quantized */
+  bar?: number;
+  /** tempo dentro do compasso (1..beatsPerBar). Só quando tempo.quantized */
+  beat?: number;
+  /** duração em tempos (batidas) */
+  beats?: number;
+  /** início encaixado na grade de batidas, em segundos */
+  gridStart?: number;
+}
+
+export interface TempoInfo {
+  bpm: number;
+  /** 0..1 */
+  confidence: number;
+  beatsPerBar: number;
+  /** qual batida (0..beatsPerBar-1) da grade abre o compasso */
+  downbeat: number;
+  /** instante da primeira batida da grade, em segundos */
+  firstBeat: number;
+  /** true quando os acordes foram encaixados em compassos (andamento confiável) */
+  quantized: boolean;
 }
 
 export interface DetectionResult {
   chords: DetectedChord[];
   key: { tonic: number; mode: 'major' | 'minor'; name: string } | null;
+  /** andamento e compasso; null se não deu para estimar */
+  tempo: TempoInfo | null;
   /** desvio de afinação da gravação, em cents */
   tuning: number;
   /** duração, em segundos */
@@ -38,6 +61,10 @@ export interface DetectOptions {
   stickiness?: number;
   /** janela do filtro de mediana em segundos (padrão 1.0); maior ignora mais a melodia */
   smoothing?: number;
+  /** estima o BPM e encaixa os acordes em compassos (padrão true) */
+  tempo?: boolean;
+  /** tempos por compasso (padrão 4) */
+  beatsPerBar?: number;
   onProgress?: (fraction: number) => void;
 }
 
@@ -57,6 +84,17 @@ export function toChordSheet(
   result: Pick<DetectionResult, 'chords' | 'key'>,
   options?: { perLine?: number; timestamps?: boolean; title?: string },
 ): string;
+
+export function toBarSheet(
+  result: Pick<DetectionResult, 'chords' | 'key' | 'tempo'>,
+  options?: { barsPerLine?: number; timestamps?: boolean; title?: string },
+): string;
+
+export function estimateTempo(
+  samples: Float32Array | ArrayLike<number>,
+  sampleRate: number,
+  options?: { minBpm?: number; maxBpm?: number },
+): { bpm: number; confidence: number; period: number; phase: number } | null;
 
 export function formatTime(seconds: number): string;
 export function chordName(

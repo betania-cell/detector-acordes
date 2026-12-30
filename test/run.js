@@ -59,8 +59,40 @@ for (const c of CASES) {
   console.log(`      detectado: ${r.chords.map((x) => x.chord).join(' ')}`);
 }
 
+// ---- andamento e compassos ----
+const TEMPO_CASES = [
+  { name: '90 BPM, 1 acorde por compasso', bpm: 90, beatsEach: 4, prog: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G'] },
+  { name: '120 BPM, 1 acorde por compasso', bpm: 120, beatsEach: 4, prog: ['G', 'Em', 'C', 'D', 'G', 'Em', 'C', 'D'] },
+  { name: '140 BPM, silêncio de 1,3 s no começo', bpm: 140, beatsEach: 4, lead: 1.3, prog: ['D', 'A', 'Bm', 'G', 'D', 'A', 'Bm', 'G'] },
+  { name: '100 BPM, 2 acordes por compasso', bpm: 100, beatsEach: 2, prog: ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'C', 'Am', 'G', 'Em', 'F', 'C', 'G', 'F', 'C'] },
+];
+for (const c of TEMPO_CASES) {
+  const beat = 60 / c.bpm;
+  const lead = c.lead ?? 0;
+  const { samples, sampleRate } = synth(c.prog, { band: true, bpm: c.bpm, chordSeconds: beat * c.beatsEach, leadSilence: lead, seed: 5 });
+  const r = detectChords(samples, sampleRate);
+  const real = r.chords.filter((x) => x.chord !== 'N');
+  const bpmOk = r.tempo && Math.abs(r.tempo.bpm - c.bpm) / c.bpm < 0.02;
+  // cada acorde esperado deve cair no compasso/tempo certo: compasso = i*beatsEach/4, tempo = 1 ou 3
+  // cada acorde esperado precisa cair no compasso/tempo certo, com a mesma fundamental e maior/menor
+  const family = (name) => canon(name, 'triade');
+  const gridOk = c.prog.every((expected, i) => {
+    const absBeat = i * c.beatsEach;
+    const bar = Math.floor(absBeat / 4) + 1;
+    const beat = (absBeat % 4) + 1;
+    const got = real.find((x) => x.bar === bar && x.beat === beat);
+    return got && family(got.chord) === family(expected);
+  });
+  const pass = bpmOk && gridOk;
+  if (!pass) failures++;
+  console.log(`${pass ? 'OK  ' : 'FALHA'} ${c.name}`);
+  console.log(`      BPM ${r.tempo?.bpm} (esperado ${c.bpm}) | confiança ${r.tempo?.confidence} | compasso ${gridOk ? 'certo' : 'ERRADO'}`);
+  console.log(`      detectado: ${real.map((x) => `${x.chord}@${x.bar}.${x.beat}`).join(' ')}`);
+}
+
 const demo = synth(['G', 'D/F#', 'Em', 'C'], { seed: 3 });
 console.log('\nExemplo de cifra gerada:\n' + toChordSheet(detectChords(demo.samples, demo.sampleRate)));
 
-console.log(`\n${CASES.length - failures}/${CASES.length} casos aprovados`);
+const TOTAL = CASES.length + TEMPO_CASES.length;
+console.log(`\n${TOTAL - failures}/${TOTAL} casos aprovados`);
 process.exit(failures ? 1 : 0);

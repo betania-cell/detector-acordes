@@ -30,12 +30,20 @@ const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
 const result = detectChords(audioBufferToMono(buffer), buffer.sampleRate);
 
 result.key;      // { name: 'G', mode: 'major', tonic: 7 }
+result.tempo;    // { bpm: 120, beatsPerBar: 4, quantized: true, ... }
 result.chords;   // [{ start: 0, end: 1.9, chord: 'G', confidence: 0.93, ... }, ...]
 toChordSheet(result);
 // Tom: G
 //
 // [0:00]  G       D/F#    Em      C
+
+toBarSheet(result);   // cifra por compasso, com BPM
+// Tom: G · 120 BPM · 4/4
+//
+// [0:00]  | G | D/F# | Em | C D |
 ```
+
+Quando o andamento é confiável (`tempo.quantized`), cada acorde ganha `bar` (compasso), `beat` (tempo dentro do compasso) e `beats` (duração em tempos), e as trocas de acorde só acontecem em batidas da grade.
 
 Opções (todas opcionais):
 
@@ -47,6 +55,8 @@ Opções (todas opcionais):
 | `minDuration` | `0.5` | acorde mais curto aceito, em segundos |
 | `stickiness` | `0.95` | maior = menos trocas de acorde |
 | `smoothing` | `1.0` | janela (s) que ignora notas rápidas da melodia |
+| `tempo` | `true` | estima o BPM e encaixa os acordes em compassos |
+| `beatsPerBar` | `4` | tempos por compasso |
 
 Tipos TypeScript em `src/index.d.ts`.
 
@@ -61,8 +71,9 @@ Tipos TypeScript em `src/index.d.ts`.
 5. **Filtro de mediana** de ~1 s: notas rápidas da melodia e batidas somem; o acorde sustentado fica.
 6. **Comparação com modelos** de cada acorde (incluindo os harmônicos naturais das notas).
 7. **Viterbi**: escolhe a sequência mais provável, evitando trocas falsas.
-8. **Reavalia cada trecho** pela média do trecho inteiro e **detecta inversões** pelo baixo.
-9. **Tom** pelo método de Krumhansl, a partir dos acordes encontrados, e escolhe sustenidos ou bemóis conforme o tom.
+8. **Andamento e compasso**: estima o BPM pelos ataques do áudio, acha a grade de batidas (bumbo e baixo pesam mais) e onde começa o compasso. Com andamento confiável, o Viterbi decide **batida a batida**, e cada acorde cai num compasso e tempo.
+9. **Reavalia cada trecho** pela média do trecho inteiro e **detecta inversões** pelo baixo.
+10. **Tom** pelo método de Krumhansl, a partir dos acordes encontrados, e escolhe sustenidos ou bemóis conforme o tom.
 
 ## Testes
 
@@ -70,10 +81,11 @@ Tipos TypeScript em `src/index.d.ts`.
 npm test
 ```
 
-Gera progressões sintéticas (piano, órgão, banda com bateria e melodia, afinação deslocada, silêncio e ruído, baixo forte) e mede o acerto. Hoje: **11/11 casos aprovados**, com acerto da tríade entre 98% e 100%.
+Gera progressões sintéticas (piano, órgão, banda com bateria e melodia, afinação deslocada, silêncio e ruído, baixo forte) e mede o acerto. Hoje: **15/15 casos aprovados** (11 de acordes e 4 de andamento/compasso: 90, 100, 120 e 140 BPM, silêncio no início, 1 ou 2 acordes por compasso).
 
 ## Limites conhecidos
 
 - Foi testado com **áudio sintético**; música real (voz forte, distorção, muitos instrumentos) vai errar mais. O próximo passo é testar com gravações reais e ajustar.
 - Acordes com 9, 11, 13 e outras extensões aparecem **simplificados** (ex.: C9 → C7 ou C).
-- O andamento (BPM) e os compassos ainda não são detectados; a cifra é agrupada de 4 em 4 acordes.
+- Assume um único andamento e compasso 4/4 durante a música inteira. Músicas em 3/4, 6/8 ou com mudança de andamento ainda não são tratadas (use `beatsPerBar` para 3/4).
+- Nos casos mais difíceis dos testes, uma nota de melodia que dura um tempo inteiro ainda pode virar um acorde extra de 1 tempo (ex.: Gsus4).

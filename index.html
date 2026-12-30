@@ -101,7 +101,7 @@
   .status { color: var(--accent); font-weight: 600; font-size: 0.9rem; min-height: 1.4em; margin: 0; }
   @media (max-width: 520px) {
     .now { grid-template-columns: auto 1fr; }
-    .facts { grid-column: 1 / -1; text-align: left; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 20px; }
+    .facts { grid-column: 1 / -1; text-align: left; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 20px; }
   }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
@@ -142,6 +142,7 @@
       </div>
       <div class="facts">
         <div><span class="label">Tom</span><br><strong id="key">—</strong></div>
+        <div><span class="label">BPM</span><br><strong id="bpm">—</strong></div>
         <div><span class="label">Acordes</span><br><strong id="count">—</strong></div>
         <div><span class="label">Afinação</span><br><strong id="tuning">—</strong></div>
       </div>
@@ -160,7 +161,7 @@
 </div>
 
 <script type="module">
-import { detectChords, audioBufferToMono, toChordSheet, formatTime } from './src/index.js';
+import { detectChords, audioBufferToMono, toBarSheet, formatTime } from './src/index.js';
 
 const PX_PER_SEC = 46;
 const $ = (id) => document.getElementById(id);
@@ -225,10 +226,11 @@ function render() {
   track.appendChild(head);
 
   $('key').textContent = result.key ? result.key.name : '—';
+  $('bpm').textContent = result.tempo ? Math.round(result.tempo.bpm) : '—';
   $('count').textContent = new Set(result.chords.filter((c) => c.chord !== 'N').map((c) => c.chord)).size;
   $('tuning').textContent = (result.tuning > 0 ? '+' : '') + Math.round(result.tuning) + '¢';
   $('srcDur').textContent = formatTime(dur);
-  $('sheet').textContent = toChordSheet(result);
+  $('sheet').textContent = toBarSheet(result);
   update(offset);
 }
 
