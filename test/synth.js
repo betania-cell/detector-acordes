@@ -1,7 +1,7 @@
 /** Gera áudio sintético de progressões de acordes para testar o detector. */
 
 const NOTE = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
-const IV = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], '7M': [0, 4, 7, 11], m7: [0, 3, 7, 10], '°': [0, 3, 6], sus4: [0, 5, 7] };
+const IV = { '7sus4': [0, 5, 7, 10], '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], '7M': [0, 4, 7, 11], m7: [0, 3, 7, 10], '°': [0, 3, 6], sus4: [0, 5, 7] };
 
 export function parseChord(name) {
   const [main, bassName] = name.split('/');

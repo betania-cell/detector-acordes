@@ -1,4 +1,4 @@
-export type Quality = 'maj' | 'min' | '7' | 'maj7' | 'm7' | 'dim' | 'sus4' | 'N';
+export type Quality = 'maj' | 'min' | '7' | 'maj7' | 'm7' | 'dim' | 'sus4' | '7sus4' | 'N';
 
 export interface DetectedChord {
   /** início, em segundos */

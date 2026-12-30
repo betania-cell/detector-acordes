@@ -49,7 +49,7 @@ Opções (todas opcionais):
 
 | Opção | Padrão | O que faz |
 |---|---|---|
-| `vocabulary` | `'completo'` | `'basico'` = só maiores e menores; `'completo'` inclui 7, 7M, m7, °, sus4 |
+| `vocabulary` | `'completo'` | `'basico'` = só maiores e menores; `'completo'` inclui 7, 7M, m7, °, sus4, 7sus4 |
 | `notation` | `'br'` | `'br'` → C7M, C° · `'intl'` → Cmaj7, Cdim |
 | `detectBass` | `true` | mostra inversões (D/F#) quando o baixo está claro |
 | `minDuration` | `0.5` | acorde mais curto aceito, em segundos |
@@ -81,7 +81,7 @@ Tipos TypeScript em `src/index.d.ts`.
 npm test
 ```
 
-Gera progressões sintéticas (piano, órgão, banda com bateria e melodia, afinação deslocada, silêncio e ruído, baixo forte) e mede o acerto. Hoje: **15/15 casos aprovados** (11 de acordes e 4 de andamento/compasso: 90, 100, 120 e 140 BPM, silêncio no início, 1 ou 2 acordes por compasso).
+Gera progressões sintéticas (piano, órgão, banda com bateria e melodia, afinação deslocada, silêncio e ruído, baixo forte) e mede o acerto. Hoje: **16/16 casos aprovados** (11 de acordes, 4 de andamento/compasso e a cifra de "Casinha Branca" como gabarito: 136 BPM, tom de E, 39 acordes no compasso e tempo certos).
 
 ## Limites conhecidos
 
