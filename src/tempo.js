@@ -144,7 +144,7 @@ export function estimateTempo(samples, sampleRate, { minBpm = 60, maxBpm = 180 }
  * Altera `chords` no lugar, acrescentando bar, beat, beats e gridStart.
  * @returns {{beatsPerBar:number, downbeat:number}} downbeat = índice da batida (0..beatsPerBar-1) que abre o compasso
  */
-export function snapToBars(chords, tempo, { beatsPerBar = 4 } = {}) {
+export function snapToBars(chords, tempo, { beatsPerBar = 4, downbeat: forcedDownbeat = null } = {}) {
   const { period, phase } = tempo;
   const beatOf = (t) => Math.round((t - phase) / period); // pode ser -1: batida logo antes do início
   const mod = (k) => ((k % beatsPerBar) + beatsPerBar) % beatsPerBar;
@@ -161,6 +161,7 @@ export function snapToBars(chords, tempo, { beatsPerBar = 4 } = {}) {
   });
   let downbeat = 0;
   for (let b = 1; b < beatsPerBar; b++) if (votes[b] > votes[downbeat] + 1e-9) downbeat = b;
+  if (forcedDownbeat != null) downbeat = mod(forcedDownbeat);
 
   // Encaixa; se dois acordes caem na mesma batida, fica o mais longo.
   const placed = [];

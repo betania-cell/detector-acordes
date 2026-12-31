@@ -75,6 +75,7 @@ function findPeaks(mag, rate, n, fMin, fMax) {
  * @param {boolean} [options.tempo=true] estima o BPM e encaixa os acordes em compassos
  * @param {number} [options.beatsPerBar=4] tempos por compasso
  * @param {boolean} [options.dominantRule=true] sétima dominante só se resolve (uma quarta acima) ou é o V do tom; senão vira tríade maior
+ * @param {number} [options.barStart] instante (s) em que um compasso começa; fixa a grade e o tempo 1 (usar com bpm)
  * @param {number} [options.keyPrior=0] bônus (ex.: 0.03) aos acordes do tom, usando o tom da 1ª passada; desligado por padrão (não melhorou na música real testada)
  * @param {number} [options.bpm] BPM já conhecido (pula a estimativa)
  * @param {number} [options.firstBeat=0] instante (s) de uma batida conhecida, usado junto com bpm
@@ -93,6 +94,7 @@ export function detectChords(samples, sampleRate, options = {}) {
     beatsPerBar = 4,
     bpm: bpmHint,
     firstBeat: firstBeatHint = 0,
+    barStart,
     keyPrior = 0,
     dominantRule = true,
     key: keyHint = null,
@@ -277,7 +279,7 @@ export function detectChords(samples, sampleRate, options = {}) {
   // ---- andamento: se for confiável, a decisão de troca de acorde é batida a batida ----
   const tempoEst = !useTempo ? null
     : bpmHint > 0
-      ? { bpm: bpmHint, confidence: 1, period: 60 / bpmHint, phase: (((firstBeatHint % (60 / bpmHint)) + 60 / bpmHint) % (60 / bpmHint)) }
+      ? { bpm: bpmHint, confidence: 1, period: 60 / bpmHint, phase: ((((barStart >= 0 ? barStart : firstBeatHint) % (60 / bpmHint)) + 60 / bpmHint) % (60 / bpmHint)) }
       : estimateTempo(samples, sampleRate);
   const gridMode = !!tempoEst && tempoEst.confidence >= 0.2;
   const frameTime = (f) => Math.min(duration, f * hopSeconds + (n / rate) / 2 - hopSeconds / 2);
@@ -483,7 +485,10 @@ export function detectChords(samples, sampleRate, options = {}) {
   if (tempoEst) {
     const quantized = gridMode && chords.some((c) => c.chord !== 'N');
     let downbeat = 0;
-    if (quantized) ({ downbeat } = snapToBars(chords, tempoEst, { beatsPerBar }));
+    if (quantized) {
+      const forced = bpmHint > 0 && barStart >= 0 ? Math.round((barStart - tempoEst.phase) / tempoEst.period) : null;
+      ({ downbeat } = snapToBars(chords, tempoEst, { beatsPerBar, downbeat: forced }));
+    }
     tempo = { bpm: tempoEst.bpm, confidence: tempoEst.confidence, beatsPerBar, downbeat, firstBeat: round3(tempoEst.phase), quantized };
   }
 
