@@ -56,6 +56,8 @@ Opções (todas opcionais):
 | `stickiness` | `0.95` | maior = menos trocas de acorde |
 | `smoothing` | `1.0` | janela (s) que ignora notas rápidas da melodia |
 | `tempo` | `true` | estima o BPM e encaixa os acordes em compassos |
+| `bpm` / `firstBeat` | — | andamento (e instante de uma batida) já conhecidos; pula a estimativa |
+| `dominantRule` | `true` | `X7` só fica se resolve uma quarta acima (E7 → A) ou é o V do tom; senão vira tríade. Corta "7 na tônica fora de hora" |
 | `beatsPerBar` | `4` | tempos por compasso |
 
 Tipos TypeScript em `src/index.d.ts`.

@@ -71,6 +71,8 @@ export interface DetectOptions {
   firstBeat?: number;
   /** bônus (ex.: 0.03) aos acordes do tom; desligado por padrão */
   keyPrior?: number;
+  /** sétima dominante só se resolve (uma quarta acima) ou é o V do tom; senão vira tríade maior (padrão true) */
+  dominantRule?: boolean;
   onProgress?: (fraction: number) => void;
 }
 

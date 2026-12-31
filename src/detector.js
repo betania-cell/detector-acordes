@@ -74,6 +74,7 @@ function findPeaks(mag, rate, n, fMin, fMax) {
  * @param {number} [options.stickiness=0.95] 0..1; maior = menos trocas de acorde
  * @param {boolean} [options.tempo=true] estima o BPM e encaixa os acordes em compassos
  * @param {number} [options.beatsPerBar=4] tempos por compasso
+ * @param {boolean} [options.dominantRule=true] sétima dominante só se resolve (uma quarta acima) ou é o V do tom; senão vira tríade maior
  * @param {number} [options.keyPrior=0] bônus (ex.: 0.03) aos acordes do tom, usando o tom da 1ª passada; desligado por padrão (não melhorou na música real testada)
  * @param {number} [options.bpm] BPM já conhecido (pula a estimativa)
  * @param {number} [options.firstBeat=0] instante (s) de uma batida conhecida, usado junto com bpm
@@ -93,6 +94,7 @@ export function detectChords(samples, sampleRate, options = {}) {
     bpm: bpmHint,
     firstBeat: firstBeatHint = 0,
     keyPrior = 0,
+    dominantRule = true,
     key: keyHint = null,
     onProgress,
   } = options;
@@ -461,6 +463,20 @@ export function detectChords(samples, sampleRate, options = {}) {
     };
   });
   if (chords.length) chords[0].start = 0;
+
+  // ---- regra da sétima dominante: X7 pede resolver em X+quarta; fora disso (e fora do V do tom) vira tríade ----
+  if (dominantRule && keyRaw) {
+    const fifthOfKey = (keyRaw.tonic + 7) % 12;
+    for (let i = 0; i < chords.length; i++) {
+      const c = chords[i];
+      if (c.quality !== '7') continue;
+      const next = chords.slice(i + 1).find((x) => x.chord !== 'N');
+      const resolves = next && next.root === (c.root + 5) % 12;
+      if (resolves || c.root === fifthOfKey || !next) continue;
+      c.quality = 'maj';
+      c.chord = chordName(c.root, 'maj', c.bass, { flats, notation });
+    }
+  }
 
   // ---- compassos ----
   let tempo = null;
